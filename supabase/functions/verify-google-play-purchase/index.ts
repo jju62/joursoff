@@ -139,7 +139,8 @@ Deno.serve(async (request) => {
       headers: { Authorization: 'Bearer ' + googleAccessToken },
     });
     if (!googleResponse.ok) {
-      console.error('Google Play purchase lookup failed:', googleResponse.status);
+      const googleResponseBody = await googleResponse.text();
+      console.error('Google Play purchase lookup failed:', googleResponse.status, googleResponseBody);
       return jsonResponse({ error: 'Google Play could not verify this purchase.' }, 400);
     }
 

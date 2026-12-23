@@ -26,6 +26,10 @@ import {
   Moon,
   UsersRound,
   Crown,
+  ChevronDown,
+  Download,
+  FileText,
+  Table2,
 } from 'lucide-react';
 import {
   analyzeBridges2026,
@@ -76,6 +80,7 @@ import { DayActionModal, DayWeatherModal } from './components/DayActionModal';
 import { AppTour } from './components/AppTour';
 import { OnboardingData, OnboardingWizard } from './components/OnboardingWizard';
 import { calculateLeaveBalances } from './quotaBalances';
+import { downloadLeavesCsv, downloadLeavesIcs } from './exportUtils';
 
 export interface LeaveItem {
   id: number;
@@ -320,7 +325,13 @@ export default function App() {
   const [activeView, setActiveView] = useState<'calendar' | 'optimizer' | 'holidays'>('calendar');
   const [oneClickType, setOneClickType] = useState<'RTT' | 'CP'>('RTT');
   const [toastMessage, setToastMessage] = useState<ToastState | null>(null);
+  const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
   const toastTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const selectedYearLeaves = useMemo(
+    () => leaves.filter((leave) => leave.date.startsWith(`${selectedYear}-`) && leave.days > 0),
+    [leaves, selectedYear],
+  );
 
   const [leftViewMode, setLeftViewMode] = useState<'calendrier' | 'liste'>('calendrier');
   const [calendarMonthIndex, setCalendarMonthIndex] = useState<number>(new Date().getMonth());
@@ -1600,7 +1611,7 @@ export default function App() {
                   ? '"Trebuchet MS", Arial, sans-serif'
                   : '"Plus Jakarta Sans", system-ui, sans-serif',
       }}
-      className="min-h-screen bg-slate-50 text-slate-900 flex flex-col"
+      className="app-root min-h-screen bg-slate-50 text-slate-900 flex flex-col"
     >
       <header className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-2 border-b border-slate-200/80 bg-white/90 px-2 shadow-xs backdrop-blur-md sm:gap-3 sm:px-8">
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
@@ -1774,6 +1785,77 @@ export default function App() {
                     ))}
                   </select>
                 </label>
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!isPro) {
+                        openPaywallModal('l’export du calendrier');
+                        return;
+                      }
+                      setIsExportMenuOpen((open) => !open);
+                    }}
+                    className="flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-extrabold text-indigo-700 shadow-sm hover:bg-indigo-100"
+                    aria-haspopup="menu"
+                    aria-expanded={isExportMenuOpen}
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Exporter
+                    {!isPro && <Crown className="h-3 w-3 fill-amber-400 text-amber-600" />}
+                    {isPro && <ChevronDown className="h-3 w-3" />}
+                  </button>
+                  {isPro && isExportMenuOpen && (
+                    <div role="menu" className="absolute right-0 top-full z-40 mt-2 w-64 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          downloadLeavesIcs(selectedYearLeaves, selectedYear);
+                          setIsExportMenuOpen(false);
+                          showToast('Calendrier exporté au format .ics.');
+                        }}
+                        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-bold text-slate-700 hover:bg-slate-100"
+                      >
+                        <CalendarDays className="h-4 w-4 text-indigo-600" />
+                        <span>
+                          Calendrier (.ics)
+                          <small className="block font-medium text-slate-400">Google, Apple, Outlook</small>
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          downloadLeavesCsv(selectedYearLeaves, selectedYear);
+                          setIsExportMenuOpen(false);
+                          showToast('Liste exportée au format CSV.');
+                        }}
+                        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-bold text-slate-700 hover:bg-slate-100"
+                      >
+                        <Table2 className="h-4 w-4 text-emerald-600" />
+                        <span>
+                          Liste (.csv)
+                          <small className="block font-medium text-slate-400">Excel et tableurs</small>
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setIsExportMenuOpen(false);
+                          window.setTimeout(() => window.print(), 0);
+                        }}
+                        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-bold text-slate-700 hover:bg-slate-100"
+                      >
+                        <FileText className="h-4 w-4 text-rose-600" />
+                        <span>
+                          Calendrier PDF
+                          <small className="block font-medium text-slate-400">Imprimer puis « Enregistrer en PDF »</small>
+                        </span>
+                      </button>
+                    </div>
+                  )}
+                </div>
                 <div className="w-full min-w-0 sm:w-auto">
                   <span className="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-400 sm:sr-only">
                     Affichage du calendrier
@@ -4003,6 +4085,55 @@ export default function App() {
       )}
       {user && hasCompletedOnboarding && isAppTourOpen && (
         <AppTour onStepChange={handleTourStepChange} onComplete={handleCompleteAppTour} />
+      )}
+
+      {isPro && (
+        <section className="print-export" aria-hidden="true">
+          <div className="print-heading">
+            <div>
+              <p className="print-brand">CongésZen</p>
+              <h1>Calendrier des congés {selectedYear}</h1>
+              {profile.name.trim() && <p>{profile.name.trim()}</p>}
+            </div>
+            <p className="print-summary">
+              {selectedYearLeaves.length} congé{selectedYearLeaves.length > 1 ? 's' : ''} ·{' '}
+              {selectedYearLeaves.reduce((total, leave) => total + leave.days, 0).toLocaleString('fr-FR')} jour(s)
+            </p>
+          </div>
+          <div className="print-legends">
+            <span><b className="print-cp">CP</b> Congés payés</span>
+            <span><b className="print-rtt">RTT</b> RTT</span>
+          </div>
+          <div className="print-months">
+            {Array.from({ length: 12 }, (_, month) => {
+              const monthName = new Intl.DateTimeFormat('fr-FR', { month: 'long' }).format(new Date(selectedYear, month, 1));
+              const daysInMonth = new Date(selectedYear, month + 1, 0).getDate();
+              const mondayOffset = (new Date(selectedYear, month, 1).getDay() + 6) % 7;
+              return (
+                <div className="print-month" key={month}>
+                  <h2>{monthName} {selectedYear}</h2>
+                  <div className="print-weekdays">
+                    {['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((day, index) => <b key={`${day}-${index}`}>{day}</b>)}
+                  </div>
+                  <div className="print-days">
+                    {Array.from({ length: mondayOffset }, (_, index) => <span key={`empty-${index}`} />)}
+                    {Array.from({ length: daysInMonth }, (_, index) => {
+                      const day = index + 1;
+                      const isoDate = `${selectedYear}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                      const dayLeaves = selectedYearLeaves.filter((leave) => leave.date === isoDate);
+                      const types = dayLeaves.map((leave) => leave.type).join('');
+                      return (
+                        <span className={dayLeaves.length ? `print-leave print-leave-${types}` : ''} key={day}>
+                          {day}{dayLeaves.length > 0 && <small>{types}</small>}
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
       )}
 
     </div>

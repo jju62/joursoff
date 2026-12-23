@@ -317,3 +317,151 @@
   border-color: #3c4b63;
 }
 [data-theme='midnight'] [data-profile-settings] option { background-color: #1a2435; }
+
+.print-export {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  body {
+    background: white !important;
+  }
+
+  .app-root > *:not(.print-export) {
+    display: none !important;
+  }
+
+  .app-root {
+    display: block !important;
+    min-height: 0 !important;
+    background: white !important;
+  }
+
+  .print-export {
+    display: block !important;
+    color: #0f172a;
+    font-family: Arial, sans-serif;
+  }
+
+  .print-heading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    border-bottom: 2px solid #4f46e5;
+    padding-bottom: 8px;
+  }
+
+  .print-heading h1 {
+    margin: 2px 0 0;
+    font-size: 22px;
+  }
+
+  .print-heading p {
+    margin: 2px 0;
+  }
+
+  .print-brand {
+    color: #047857;
+    font-weight: 800;
+    text-transform: uppercase;
+  }
+
+  .print-summary {
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .print-legends {
+    display: flex;
+    gap: 18px;
+    margin: 8px 0;
+    font-size: 10px;
+  }
+
+  .print-legends b {
+    display: inline-block;
+    min-width: 22px;
+    margin-right: 3px;
+    padding: 2px 3px;
+    border-radius: 3px;
+    color: white;
+    text-align: center;
+  }
+
+  .print-cp {
+    background: #10b981;
+  }
+
+  .print-rtt {
+    background: #4f46e5;
+  }
+
+  .print-months {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px 18px;
+  }
+
+  .print-month {
+    break-inside: avoid;
+  }
+
+  .print-month h2 {
+    margin: 0 0 4px;
+    color: #334155;
+    font-size: 12px;
+    text-transform: capitalize;
+  }
+
+  .print-weekdays,
+  .print-days {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+  }
+
+  .print-weekdays b {
+    color: #64748b;
+    font-size: 7px;
+    text-align: center;
+  }
+
+  .print-days > span {
+    position: relative;
+    min-height: 18px;
+    border: 0.5px solid #e2e8f0;
+    padding: 2px;
+    font-size: 8px;
+  }
+
+  .print-days small {
+    position: absolute;
+    right: 1px;
+    bottom: 1px;
+    font-size: 5px;
+    font-weight: 800;
+  }
+
+  .print-leave {
+    color: #fff;
+  }
+
+  .print-leave-CP,
+  .print-leave-CPCP {
+    background: #10b981;
+  }
+
+  .print-leave-RTT,
+  .print-leave-RTTRTT {
+    background: #4f46e5;
+  }
+
+  .print-leave-CPRTT,
+  .print-leave-RTTCP {
+    background: linear-gradient(135deg, #10b981 50%, #4f46e5 50%);
+  }
+}

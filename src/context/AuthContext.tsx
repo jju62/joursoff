@@ -133,7 +133,19 @@ export function AuthProvider({ children }: AuthProviderProps) {
       'verify-google-play-purchase',
       { body: { purchaseToken, productId } },
     );
-    if (error) throw error;
+    if (error) {
+      let functionMessage: string | null = null;
+      const context = 'context' in error ? error.context : undefined;
+      if (context instanceof Response) {
+        try {
+          const body = await context.clone().json() as { error?: unknown };
+          if (typeof body.error === 'string') functionMessage = body.error;
+        } catch {
+          // Keep the Supabase error as fallback when the function response is not JSON.
+        }
+      }
+      throw new Error(functionMessage ?? error.message);
+    }
     if (data?.isPro !== true) {
       throw new Error('Google Play n’a pas confirmé l’activation de CongésZen Pro.');
     }
