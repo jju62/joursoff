@@ -4121,10 +4121,17 @@ export default function App() {
                       const day = index + 1;
                       const isoDate = `${selectedYear}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
                       const dayLeaves = selectedYearLeaves.filter((leave) => leave.date === isoDate);
-                      const types = dayLeaves.map((leave) => leave.type).join('');
                       return (
-                        <span className={dayLeaves.length ? `print-leave print-leave-${types}` : ''} key={day}>
-                          {day}{dayLeaves.length > 0 && <small>{types}</small>}
+                        <span className={dayLeaves.length ? 'print-leave' : ''} key={day}>
+                          <b className="print-day-number">{day}</b>
+                          {dayLeaves.map((leave) => (
+                            <small
+                              className={`print-leave-badge print-leave-badge-${leave.type}`}
+                              key={leave.id}
+                            >
+                              {leave.type}{leave.days === 0.5 ? ' ½' : ''}
+                            </small>
+                          ))}
                         </span>
                       );
                     })}

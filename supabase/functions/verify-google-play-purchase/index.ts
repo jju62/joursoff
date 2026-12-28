@@ -147,12 +147,36 @@ Deno.serve(async (request) => {
     const purchase: {
       purchaseState?: number;
       productId?: string;
+      packageName?: string;
       acknowledgementState?: number;
       orderId?: string;
     } = await googleResponse.json();
-    if (purchase.purchaseState !== 0 || purchase.productId !== configuredProductId) {
-      return jsonResponse({ error: 'Google Play has not confirmed this purchase.' }, 400);
+    if (purchase.purchaseState !== 0) {
+      console.error('Google Play purchase state is not purchased:', {
+        purchaseState: purchase.purchaseState,
+        responseProductId: purchase.productId,
+        configuredProductId,
+      });
+      return jsonResponse({ error: 'Google Play purchase is pending or canceled.' }, 400);
     }
+    if (purchase.packageName !== undefined && purchase.packageName !== packageName) {
+      console.error('Google Play purchase package mismatch:', {
+        purchasePackageName: purchase.packageName,
+        configuredPackageName: packageName,
+      });
+      return jsonResponse({ error: 'Google Play purchase is for a different application.' }, 400);
+    }
+    if (purchase.productId !== undefined && purchase.productId !== configuredProductId) {
+      console.error('Google Play purchase product mismatch:', {
+        purchaseProductId: purchase.productId,
+        configuredProductId,
+      });
+      return jsonResponse({ error: 'Google Play purchase is for a different product.' }, 400);
+    }
+    console.log('Google Play purchase confirmed for requested product:', {
+      configuredProductId,
+      responseProductId: purchase.productId ?? null,
+    });
 
     const tokenDigest = await crypto.subtle.digest(
       'SHA-256',

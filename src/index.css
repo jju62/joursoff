@@ -432,36 +432,33 @@
 
   .print-days > span {
     position: relative;
-    min-height: 18px;
+    min-height: 24px;
     border: 0.5px solid #e2e8f0;
     padding: 2px;
-    font-size: 8px;
+    font-size: 7px;
   }
 
-  .print-days small {
-    position: absolute;
-    right: 1px;
-    bottom: 1px;
+  .print-day-number {
+    display: block;
+    font-size: 7px;
+  }
+
+  .print-leave-badge {
+    display: inline-block;
+    margin: 1px 1px 0 0;
+    padding: 1px 2px;
+    border-radius: 2px;
+    color: white;
     font-size: 5px;
     font-weight: 800;
+    line-height: 1.1;
   }
 
-  .print-leave {
-    color: #fff;
-  }
-
-  .print-leave-CP,
-  .print-leave-CPCP {
+  .print-leave-badge-CP {
     background: #10b981;
   }
 
-  .print-leave-RTT,
-  .print-leave-RTTRTT {
+  .print-leave-badge-RTT {
     background: #4f46e5;
-  }
-
-  .print-leave-CPRTT,
-  .print-leave-RTTCP {
-    background: linear-gradient(135deg, #10b981 50%, #4f46e5 50%);
   }
 }
