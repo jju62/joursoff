@@ -47,6 +47,17 @@ export function PaywallModal({ isOpen, feature, onClose, onSignIn, onActivated }
         throw new Error('L’offre CongésZen Pro est introuvable dans Google Play.');
       }
 
+      if (typeof service.listPurchases === 'function') {
+        const purchases = await service.listPurchases();
+        const existingPurchase = purchases.find((purchase) => purchase.itemId === GOOGLE_PLAY_PRODUCT_ID);
+        if (existingPurchase?.purchaseToken) {
+          await activateProWithPurchase(existingPurchase.purchaseToken, GOOGLE_PLAY_PRODUCT_ID);
+          onActivated();
+          onClose();
+          return;
+        }
+      }
+
       const paymentRequest = new PaymentRequest(
         [{
           supportedMethods: 'https://play.google.com/billing',
@@ -76,7 +87,7 @@ export function PaywallModal({ isOpen, feature, onClose, onSignIn, onActivated }
       if (paymentResponse && !paymentCompletionAttempted) {
         paymentCompletionAttempted = true;
         try {
-          await paymentResponse.complete('fail');
+          await paymentResponse.complete('unknown');
         } catch (completionError) {
           console.error('Impossible de finaliser la réponse de paiement :', completionError);
         }

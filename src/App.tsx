@@ -968,7 +968,7 @@ export default function App() {
     action: 'added' | 'removed',
     entries: LeaveItem[],
   ) => {
-    if (calendarViewMode !== 'duo' || duoRelationship?.status !== 'accepted') return;
+    if (!isPro || duoRelationship?.status !== 'accepted') return;
     try {
       await sendDuoLeaveChange(action, entries.map((leave) => ({
         date: leave.date,
