@@ -2,3 +2,6 @@
 
 [functions.verify-google-play-purchase]
 verify_jwt = true
+
+[functions.notify-duo-leave-change]
+verify_jwt = true

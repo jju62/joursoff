@@ -461,4 +461,9 @@
   .print-leave-badge-RTT {
     background: #4f46e5;
   }
+
+  .print-leave-badge-partner {
+    outline: 1px dashed #f0abfc;
+    outline-offset: 0.5px;
+  }
 }

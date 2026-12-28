@@ -81,6 +81,10 @@ import { AppTour } from './components/AppTour';
 import { OnboardingData, OnboardingWizard } from './components/OnboardingWizard';
 import { calculateLeaveBalances } from './quotaBalances';
 import { downloadLeavesCsv, downloadLeavesIcs } from './exportUtils';
+import {
+  enableDuoPushNotifications,
+  notifyDuoLeaveChange as sendDuoLeaveChange,
+} from './pushNotifications';
 
 export interface LeaveItem {
   id: number;
@@ -331,6 +335,16 @@ export default function App() {
   const selectedYearLeaves = useMemo(
     () => leaves.filter((leave) => leave.date.startsWith(`${selectedYear}-`) && leave.days > 0),
     [leaves, selectedYear],
+  );
+  const printPartnerLeaves = useMemo(
+    () => partnerCalendar?.leaves.filter((leave) =>
+      leave.date.startsWith(`${selectedYear}-`) && leave.days > 0
+    ) ?? [],
+    [partnerCalendar, selectedYear],
+  );
+  const printPartnerVisible = Boolean(
+    partnerCalendar &&
+    ((calendarViewMode === 'duo' && showPartnerInDuo) || calendarViewMode === 'partner')
   );
 
   const [leftViewMode, setLeftViewMode] = useState<'calendrier' | 'liste'>('calendrier');
@@ -937,6 +951,36 @@ export default function App() {
     }
   };
 
+  const handleEnableDuoPush = async () => {
+    setDuoBusy(true);
+    setDuoError(null);
+    try {
+      await enableDuoPushNotifications();
+      showToast('Notifications Duo activées.');
+    } catch (error) {
+      setDuoError(error instanceof Error ? error.message : 'Impossible d’activer les notifications Duo.');
+    } finally {
+      setDuoBusy(false);
+    }
+  };
+
+  const notifyDuoLeaveChangeIfNeeded = async (
+    action: 'added' | 'removed',
+    entries: LeaveItem[],
+  ) => {
+    if (calendarViewMode !== 'duo' || duoRelationship?.status !== 'accepted') return;
+    try {
+      await sendDuoLeaveChange(action, entries.map((leave) => ({
+        date: leave.date,
+        type: leave.type,
+        days: leave.days,
+        ...(leave.halfDay ? { halfDay: leave.halfDay } : {}),
+      })));
+    } catch (error) {
+      console.warn('Notification Duo non envoyée :', error);
+    }
+  };
+
   const handleCreateDuoInvitation = async () => {
     if (!isPro) {
       openPaywallModal('le partage Duo');
@@ -1319,6 +1363,7 @@ export default function App() {
         void syncToCloud(restored, quotas);
       });
       await syncToCloud(updated, quotas);
+      await notifyDuoLeaveChangeIfNeeded('removed', removedItems);
       return;
     }
 
@@ -1366,6 +1411,7 @@ export default function App() {
         }
       );
       await syncToCloud(updated, quotas);
+      await notifyDuoLeaveChangeIfNeeded('added', newEntries);
     }
   };
 
@@ -1422,6 +1468,7 @@ export default function App() {
       }
     );
     await syncToCloud(updated, quotas);
+    await notifyDuoLeaveChangeIfNeeded('added', newItems);
   };
 
   const handleDeleteLeave = async (id: number) => {
@@ -1437,6 +1484,7 @@ export default function App() {
       });
     }
     await syncToCloud(updated, quotas);
+    if (removedItem) await notifyDuoLeaveChangeIfNeeded('removed', [removedItem]);
   };
 
   const openModalWithDate = (dateStr: string) => {
@@ -3247,6 +3295,14 @@ export default function App() {
                   <button
                     type="button"
                     disabled={duoBusy}
+                    onClick={() => void handleEnableDuoPush()}
+                    className="w-full rounded-xl border border-indigo-100 bg-white py-2 text-xs font-bold text-indigo-700 transition hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Activer les notifications Duo
+                  </button>
+                  <button
+                    type="button"
+                    disabled={duoBusy}
                     onClick={handleUnlinkDuo}
                     className="w-full rounded-xl border border-red-200 bg-white py-2 text-xs font-bold text-red-600 transition hover:bg-red-50 disabled:opacity-50"
                   >
@@ -4092,17 +4148,29 @@ export default function App() {
           <div className="print-heading">
             <div>
               <p className="print-brand">CongésZen</p>
-              <h1>Calendrier des congés {selectedYear}</h1>
+              <h1>
+                {calendarViewMode === 'duo'
+                  ? `Calendrier partagé ${selectedYear}`
+                  : calendarViewMode === 'partner'
+                    ? `Calendrier de ${partnerCalendar?.partnerName ?? 'mon partenaire'} ${selectedYear}`
+                    : `Calendrier des congés ${selectedYear}`}
+              </h1>
               {profile.name.trim() && <p>{profile.name.trim()}</p>}
             </div>
             <p className="print-summary">
-              {selectedYearLeaves.length} congé{selectedYearLeaves.length > 1 ? 's' : ''} ·{' '}
-              {selectedYearLeaves.reduce((total, leave) => total + leave.days, 0).toLocaleString('fr-FR')} jour(s)
+              {calendarViewMode === 'duo' && printPartnerVisible
+                ? `Moi ${selectedYearLeaves.reduce((total, leave) => total + leave.days, 0).toLocaleString('fr-FR')} j · ${partnerCalendar?.partnerName ?? 'Partenaire'} ${printPartnerLeaves.reduce((total, leave) => total + leave.days, 0).toLocaleString('fr-FR')} j`
+                : calendarViewMode === 'partner'
+                  ? `${printPartnerLeaves.length} congé${printPartnerLeaves.length > 1 ? 's' : ''} · ${printPartnerLeaves.reduce((total, leave) => total + leave.days, 0).toLocaleString('fr-FR')} jour(s)`
+                  : `${selectedYearLeaves.length} congé${selectedYearLeaves.length > 1 ? 's' : ''} · ${selectedYearLeaves.reduce((total, leave) => total + leave.days, 0).toLocaleString('fr-FR')} jour(s)`}
             </p>
           </div>
           <div className="print-legends">
             <span><b className="print-cp">CP</b> Congés payés</span>
             <span><b className="print-rtt">RTT</b> RTT</span>
+            {calendarViewMode === 'duo' && printPartnerVisible && (
+              <span>Moi / {partnerCalendar?.partnerName ?? 'Partenaire'} : nom affiché dans chaque badge</span>
+            )}
           </div>
           <div className="print-months">
             {Array.from({ length: 12 }, (_, month) => {
@@ -4120,18 +4188,49 @@ export default function App() {
                     {Array.from({ length: daysInMonth }, (_, index) => {
                       const day = index + 1;
                       const isoDate = `${selectedYear}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-                      const dayLeaves = selectedYearLeaves.filter((leave) => leave.date === isoDate);
+                      const ownDayLeaves = calendarViewMode === 'partner'
+                        ? []
+                        : selectedYearLeaves.filter((leave) => leave.date === isoDate);
+                      const partnerDayLeaves = printPartnerVisible
+                        ? printPartnerLeaves.filter((leave) => leave.date === isoDate)
+                        : [];
+                      const displayedDayLeaves = calendarViewMode === 'partner'
+                        ? partnerDayLeaves
+                        : ownDayLeaves;
+                      const hasDayLeaves = calendarViewMode === 'duo'
+                        ? ownDayLeaves.length > 0 || partnerDayLeaves.length > 0
+                        : displayedDayLeaves.length > 0;
                       return (
-                        <span className={dayLeaves.length ? 'print-leave' : ''} key={day}>
+                        <span className={hasDayLeaves ? 'print-leave' : ''} key={day}>
                           <b className="print-day-number">{day}</b>
-                          {dayLeaves.map((leave) => (
-                            <small
-                              className={`print-leave-badge print-leave-badge-${leave.type}`}
-                              key={leave.id}
-                            >
-                              {leave.type}{leave.days === 0.5 ? ' ½' : ''}
-                            </small>
-                          ))}
+                          {calendarViewMode === 'duo'
+                            ? (
+                              <>
+                                {ownDayLeaves.map((leave) => (
+                                  <small className={`print-leave-badge print-leave-badge-${leave.type}`} key={leave.id}>
+                                    Moi {leave.type}{leave.days === 0.5 ? ' ½' : ''}
+                                  </small>
+                                ))}
+                                {partnerDayLeaves.map((leave, leaveIndex) => (
+                                  <small
+                                    className={`print-leave-badge print-leave-badge-${leave.type} print-leave-badge-partner`}
+                                    key={`${leave.date}-${leaveIndex}`}
+                                  >
+                                    {partnerCalendar?.partnerName.trim().slice(0, 1).toLocaleUpperCase('fr-FR') ?? 'P'} {leave.type}{leave.days === 0.5 ? ' ½' : ''}
+                                  </small>
+                                ))}
+                              </>
+                            )
+                            : displayedDayLeaves.map((leave, leaveIndex) => (
+                              <small
+                                className={`print-leave-badge print-leave-badge-${leave.type}`}
+                                key={calendarViewMode === 'partner'
+                                  ? `${leave.date}-${leaveIndex}`
+                                  : (leave as LeaveItem).id}
+                              >
+                                {leave.type}{leave.days === 0.5 ? ' ½' : ''}
+                              </small>
+                            ))}
                         </span>
                       );
                     })}
